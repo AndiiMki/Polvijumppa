@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polven jumppa</title>
+<meta name="claude:search" content="Puhelimessa käytettävä kotijumppaohjelma polven tekonivelleikkauksen jälkeiseen kuntoutukseen. Iso aloitusnappi käynnistää ohjatun jumpan, joka kertoo ääneen jokaisen liikkeen vaiheen ja näyttää piirretyn hahmon liikkeen. Jumpan jälkeen kirjataan kipu ja turvotus, ja viikkonäkymä kokoaa tehdyt kerrat. Sivulla on myös ohje siitä, milloin pitää hakea apua.">
+<meta name="theme-color" content="#0e5a6e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Polvijumppa">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10161b);--ink:light-dark(#17202a,#eef2f5);--mut:light-dark(#4b5865,#a9b6c1);--pri:light-dark(#0e5a6e,#5cc0d6);--on:light-dark(#ffffff,#062028);--band:light-dark(#e3f0f3,#17262c);--acc:light-dark(#e0483b,#ff7a6b);--warn:light-dark(#a61b1b,#ff8a80);--line:light-dark(#d2dbe1,#2b3741);--fig:light-dark(#17202a,#dfe6ec);--prop:light-dark(#8796a3,#71818e);--propf:light-dark(#cad4db,#33424d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0 0 .4em}h1{font-size:clamp(32px,8vw,44px)}h2{font-size:28px}
+p{margin:0 0 .7em}
+button{font:inherit;color:inherit;cursor:pointer;border-radius:16px;border:2px solid var(--line);background:var(--bg);min-height:56px;padding:10px 18px}
+button:focus-visible,a:focus-visible{outline:4px solid var(--acc);outline-offset:3px}
+.big{display:block;width:100%;background:var(--pri);color:var(--on);border:0;font-size:30px;font-weight:700;min-height:88px;padding:18px}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row>button{flex:1 1 140px}
+.scr{display:none;max-width:640px;margin:0 auto;padding:16px 16px 40px}.scr.on{display:block}
+.back{border:0;padding:8px 0;color:var(--pri);font-weight:700;min-height:48px;background:none}
+.mut{color:var(--mut)}.small{font-size:17px}
+.card{background:var(--band);border-radius:18px;padding:16px 18px;margin:16px 0}
+svg.fig{display:block;width:100%;height:min(38vh,280px)}
+.fig polyline,.fig line{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ot{stroke:var(--prop);stroke-width:9}.op{stroke:var(--acc);stroke-width:10}.tor{stroke:var(--fig);stroke-width:13}.hd{fill:var(--fig)}.arm{stroke:var(--fig);stroke-width:7}.ten{stroke:#ffd34d;stroke-width:4}
+.pr{fill:none;stroke:var(--prop);stroke-width:3;stroke-linecap:round}.pf{fill:var(--propf)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#home{padding-top:0}
+.hero{background:var(--pri);color:var(--on);margin:0 -16px 20px;padding:22px 20px 26px}
+.hero .brand{font-size:18px;opacity:.85;margin-bottom:10px}
+.hero h1{margin:0}
+.dots{display:flex;gap:10px;margin-top:14px}.dots i{width:22px;height:22px;border-radius:50%;border:3px solid var(--on);display:block}.dots i.f{background:var(--on)}
+#homeMeta{text-align:center;margin:10px 0 0}
+.nav3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:22px}
+.nav3 button{min-height:76px;font-weight:700;font-size:19px;padding:8px}
+#toHelp{border-color:var(--warn);color:var(--warn)}
+</style>
+<section class="scr on" id="home">
+  <div class="hero">
+    <div class="brand">Polven jumppa</div>
+    <h1 id="homeHead">Tänään 2 jumppaa</h1>
+    <div class="dots" id="homeDots"></div>
+  </div>
+  <button class="big" id="startBtn">Aloita jumppa</button>
+  <p class="mut small" id="homeMeta"></p>
+  <div class="card small" id="ttsNote" hidden style="border:3px solid var(--warn);background:none">Puheopastus ei toimi tässä näkymässä. Avaa sovellus Chrome-selaimessa, niin jumppa kerrotaan ääneen.</div>
+  <div class="card small">Turvotukseen: kylmä 10–15 minuuttia ja jalka koholla, useita kertoja päivässä. Vältä pitkää istumista.</div>
+  <div class="nav3">
+    <button id="toWeek">Viikko</button>
+    <button id="toList">Liikkeet</button>
+    <button id="toHelp">Milloin apua?</button>
+  </div>
+  <p style="text-align:center;margin-top:28px"><button class="back" id="toSet">Asetukset</button></p>
+</section>
+
+<style>
+.step{font-size:18px;color:var(--mut);margin:4px 0 6px}
+.legend{font-size:16px;color:var(--mut);text-align:center;margin:0}
+.legend b{color:var(--acc)}
+#auto{font-size:18px;text-align:center;margin:8px 0 0}
+</style>
+<section class="scr" id="intro">
+  <div class="step" id="inStep"></div>
+  <h1 id="inName"></h1>
+  <svg class="fig" id="inFig"></svg>
+  <p class="legend">Punainen jalka on <b>leikattu jalka</b></p>
+  <div class="card"><p><b id="inPos"></b></p><p id="inStart"></p><p style="margin:0" id="inHow"></p></div>
+  <button class="big" id="goBtn">Aloita liike</button>
+  <p class="mut" id="auto"></p>
+  <div class="row" style="margin-top:14px"><button id="inSkip">Ohita liike</button><button id="inStop">Lopeta jumppa</button></div>
+</section>
+
+<style>
+#runLab{font-size:clamp(34px,9vw,46px);font-weight:700;text-align:center;line-height:1.1;margin:6px 0 0;min-height:1.1em}
+#runSec{font-size:88px;font-weight:700;text-align:center;line-height:1;margin:4px 0;font-variant-numeric:tabular-nums}
+#runRep{text-align:center;font-size:22px;margin:0 0 12px}
+.bar{height:12px;border-radius:6px;background:var(--band);overflow:hidden;margin:6px 0 18px}.bar i{display:block;height:100%;width:0;background:var(--pri)}
+</style>
+<section class="scr" id="run">
+  <div class="step" id="runStep"></div>
+  <svg class="fig" id="runFig"></svg>
+  <div id="runLab"></div>
+  <div id="runSec"></div>
+  <div id="runRep" class="mut"></div>
+  <div class="bar"><i id="runBar"></i></div>
+  <button class="big" id="pauseBtn">Tauko</button>
+  <div class="row" style="margin-top:14px"><button id="runSkip">Seuraava liike</button><button id="runStop">Lopeta jumppa</button></div>
+</section>
+
+<style>
+.pain{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.pain button,.sw button{font-size:24px;font-weight:700;padding:4px;min-height:60px}
+.sw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sel{background:var(--pri)!important;color:var(--on)!important;border-color:var(--pri)!important}
+#advice{border:3px solid var(--warn);background:none}
+</style>
+<section class="scr" id="done">
+  <h1 id="doneHead">Hienoa! Jumppa tehty.</h1>
+  <p id="doneSub" class="mut"></p>
+  <h2 style="margin-top:20px">Kipu nyt</h2>
+  <p class="mut small">0 = ei kipua, 10 = pahin mahdollinen</p>
+  <div class="pain" id="painBtns"></div>
+  <h2 style="margin-top:24px">Turvotus</h2>
+  <div class="sw" id="swBtns"></div>
+  <div class="card" id="advice" hidden>
+    <p><b>Kevennä seuraavalla kerralla</b>: tee vähemmän toistoja. Laita kylmä 10–15 minuutiksi ja nosta jalka koholle.</p>
+    <p style="margin:0">Jos turvotus ei laske levossa tai yöllä, tai kipulääke ei auta, soita Coxaan 03 311 715.</p>
+  </div>
+  <button class="big" id="doneBtn" style="margin-top:24px">Valmis</button>
+</section>
+
+<style>
+.day{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:10px;padding:12px 0;border-bottom:2px solid var(--line);align-items:center}
+.day .d{font-weight:700}.day .x{font-size:17px;color:var(--mut)}
+.pips{display:flex;gap:6px;margin-bottom:2px}.pips i{width:18px;height:18px;border-radius:50%;background:var(--pri);display:block}.pips i.h{background:none;border:3px solid var(--pri)}
+</style>
+<section class="scr" id="week">
+  <button class="back" data-home>← Takaisin</button>
+  <h1>Viikko</h1>
+  <p id="weekSum"></p>
+  <div id="weekList"></div>
+  <p class="mut small" style="margin-top:14px">Täysi pallo on tehty jumppa, rengas kesken jäänyt.</p>
+</section>
+
+<style>
+#help h2{font-size:24px;margin-top:22px}
+#help ul{padding-left:1.1em;margin:0 0 .6em}#help li{margin:.25em 0}
+.call{display:block;text-decoration:none;color:#fff;background:var(--warn);border-radius:16px;padding:14px 18px;font-weight:700;font-size:26px;margin:10px 0}
+.call span{display:block;font-size:17px;font-weight:400}
+.call.c2{background:var(--pri);color:var(--on)}
+</style>
+<section class="scr" id="help">
+  <button class="back" data-home>← Takaisin</button>
+  <h1>Milloin apua?</h1>
+  <a class="call" href="tel:112">Soita 112<span>heti, jos tulee rintakipua tai äkillistä hengenahdistusta</span></a>
+  <h2>Lähde päivystykseen, jos</h2>
+  <ul>
+    <li>kipu on niin kova, ettei pysty nukkumaan eikä liikkumaan</li>
+    <li>jalka on punainen, kuuma, aristaa, on kova tai selvästi turvonnut</li>
+    <li>haavasta vuotaa paljon tai tulee märkää</li>
+    <li>kuume nousee toistuvasti yli 38 °C</li>
+  </ul>
+  <h2>Veritulpan merkit: hae arvioon, jos</h2>
+  <ul>
+    <li>turvotus ei laske, vaikka jalka on koholla</li>
+    <li>kipu on erilaista kuin ennen</li>
+    <li>jalka tuntuu kireältä tai pullealta</li>
+  </ul>
+  <h2>Soita Coxaan, jos</h2>
+  <ul>
+    <li>kipulääke ei auta ja kotona on vaikea pärjätä</li>
+    <li>kipu, punoitus tai kuumotus lisääntyy</li>
+    <li>turvotus kasvaa eikä laske levossa tai yöllä</li>
+    <li>haava vuotaa enemmän, märkii tai vuoto ei lopu</li>
+    <li>kuume on yli 38 °C vuorokauden ajan</li>
+  </ul>
+  <a class="call c2" href="tel:+3583311715">Coxa 03 311 715<span>arkisin 8–16, kiireelliset asiat aina</span></a>
+  <p class="small mut">Antibiootteja ei aloiteta ilman Coxan lääkärin arviota.</p>
+  <div class="card small"><b>Tämä on normaalia:</b> turvotus ja mustelmat voivat kestää kuukausia, ja leikattu jalka voi tuntua lämpimämmältä kuin toinen pitkään.</div>
+  <p class="small mut">Lähde: Coxan potilasopas polven ja lonkan tekonivelleikkaukseen.</p>
+</section>
+
+<style>
+.ex{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:center;width:100%;text-align:left;margin:0 0 10px;padding:8px 12px}
+.ex svg{width:110px;height:76px}.ex b{display:block}.ex span{font-size:16px;color:var(--mut)}
+.ex.off{opacity:.45}
+</style>
+<section class="scr" id="list">
+  <button class="back" data-home>← Takaisin</button>
+  <h1>Liikkeet</h1>
+  <p class="mut small">Jumppa tekee liikkeet tässä järjestyksessä. Napauta liikettä nähdäksesi ohjeen.</p>
+  <div id="exList"></div>
+</section>
+
+<section class="scr" id="detail">
+  <button class="back" id="detBack">← Takaisin</button>
+  <h1 id="detName"></h1>
+  <svg class="fig" id="detFig"></svg>
+  <p class="legend">Punainen jalka on <b>leikattu jalka</b></p>
+  <div class="card"><p><b id="detPos"></b></p><p id="detStart"></p><p style="margin:0" id="detHow"></p></div>
+  <p class="mut small" id="detDose"></p>
+  <button class="big" id="detGo">Tee tämä liike</button>
+</section>
+
+<style>
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:2px solid var(--line)}
+.stp{display:flex;align-items:center;gap:8px}.stp button{width:56px;padding:0;font-size:28px;font-weight:700}.stp output{min-width:2.6em;text-align:center;font-weight:700}
+label.chk{display:flex;gap:12px;align-items:center;padding:10px 0;min-height:52px}
+label.chk input{width:28px;height:28px;accent-color:var(--pri)}
+</style>
+<section class="scr" id="settings">
+  <button class="back" data-home>← Takaisin</button>
+  <h1>Asetukset</h1>
+  <p class="small mut">Säädä määriä fysioterapeutin ohjeiden mukaan. Coxan potilasopas neuvoo jumppaamaan 2–3 kertaa päivässä, 5–10 toistoa ja 1–3 sarjaa, ja lisäämään määriä vähitellen turvotuksen ja voinnin mukaan.</p>
+  <div id="setRows"></div>
+  <label class="chk"><input type="checkbox" id="optVoice"> Puheopastus</label>
+  <label class="chk"><input type="checkbox" id="optAuto"> Seuraava liike alkaa itsestään 20 sekunnin päästä</label>
+  <button id="testVoice" style="margin:6px 0 4px">Kokeile ääntä</button>
+  <p id="voiceMsg" class="small" aria-live="polite" style="margin:0 0 18px"></p>
+  <h2>Jumpan liikkeet</h2>
+  <p class="small mut">Poista rasti liikkeestä, jota ei enää tehdä.</p>
+  <div id="setEx"></div>
+  <div class="card small">
+    <p><b>Pikakuvake aloitusnäyttöön</b></p>
+    <p>Android, Chrome: valikko ⋮ → Asenna sovellus (tai Lisää aloitusnäyttöön).</p>
+    <p style="margin:0">iPhone, Safari: Jaa-painike → Lisää Koti-valikkoon.</p>
+  </div>
+  <p class="small mut">Merkinnät tallentuvat vain tähän puhelimeen. Ne häviävät, jos sovellus poistetaan tai selaimen tiedot tyhjennetään. Sovellus toimii myös ilman verkkoyhteyttä, kun se on kerran avattu.</p>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='polvijumppa.v1';
+const DEF={reps:8,sets:1,hold:20,sreps:3,perDay:2,voice:true,auto:true,off:{}};
+let st={s:{...DEF},log:[]};
+try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v){st.s={...DEF,...v.s};st.log=Array.isArray(v.log)?v.log:[]}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const S=st.s;
+const ymd=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+
+/* ---------- piirros ---------- */
+const LEN={th:44,sh:44,f:15,ua:25,fa:24};
+const rad=a=>a*Math.PI/180;
+const P=(p,a,l)=>[p[0]+l*Math.cos(rad(a)),p[1]+l*Math.sin(rad(a))];
+function ik(h,a){let dx=a[0]-h[0],dy=a[1]-h[1],d=Math.hypot(dx,dy);const m=LEN.th+LEN.sh-.5;if(d>m){dx*=m/d;dy*=m/d;d=m}
+  const b=Math.atan2(dy,dx),c=Math.acos(Math.min(1,Math.max(-1,(LEN.th**2+d*d-LEN.sh**2)/(2*LEN.th*d)))),t=b-c;
+  return [[h[0]+LEN.th*Math.cos(t),h[1]+LEN.th*Math.sin(t)],[h[0]+dx,h[1]+dy]]}
+function leg(h,g){let k,a;if(g.ankle)[k,a]=ik(h,g.ankle);else{k=P(h,g.th,LEN.th);a=P(k,g.sh,LEN.sh)}return [h,k,a,P(a,g.f,LEN.f)]}
+const pts=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+function mix(a,b,t){if(typeof a=='number')return a+(b-a)*t;if(Array.isArray(a))return a.map((v,i)=>mix(v,b[i],t));const o={};for(const k in b)o[k]=(a&&k in a)?mix(a[k],b[k],t):b[k];return o}
+const ease=t=>t<.5?2*t*t:1-((-2*t+2)**2)/2;
+function setupFig(svg,ex){svg.setAttribute('viewBox',ex.vb);svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+  svg.innerHTML=ex.props+'<polyline class="ot"/><line class="tor"/><circle class="hd" r="11"/><polyline class="arm"/><polyline class="op"/><line class="ten"/>';
+  svg._g={ot:svg.querySelector('.ot'),tor:svg.querySelector('.tor'),hd:svg.querySelector('.hd'),arm:svg.querySelector('.arm'),op:svg.querySelector('.op'),ten:svg.querySelector('.ten')}}
+function draw(svg,q){const g=svg._g;const neck=P(q.p,q.t,50),head=P(q.p,q.t,64);
+  const op=leg(q.p,q.op),ot=leg(q.p,q.ot);const el=P(neck,q.arm[0],LEN.ua),hand=P(el,q.arm[0]+q.arm[1],LEN.fa);
+  g.ot.setAttribute('points',pts(ot));g.op.setAttribute('points',pts(op));g.arm.setAttribute('points',pts([neck,el,hand]));
+  g.tor.setAttribute('x1',q.p[0]);g.tor.setAttribute('y1',q.p[1]);g.tor.setAttribute('x2',neck[0]);g.tor.setAttribute('y2',neck[1]);
+  g.hd.setAttribute('cx',head[0]);g.hd.setAttribute('cy',head[1]);
+  const m=P(op[0],Math.atan2(op[1][1]-op[0][1],op[1][0]-op[0][0])*180/Math.PI,8);
+  g.ten.setAttribute('x1',m[0]);g.ten.setAttribute('y1',m[1]);g.ten.setAttribute('x2',op[1][0]*.85+op[0][0]*.15);g.ten.setAttribute('y2',op[1][1]*.85+op[0][1]*.15);g.ten.style.opacity=(q.k||0)*.95}
+
+/* ---------- liikkeet (Coxan potilasopas) ---------- */
+const VL='30 98 240 82',VS='20 -24 260 196';
+const MAT='<rect class="pf" x="30" y="166" width="240" height="7" rx="3"/>';
+const FL='<line class="pr" x1="22" y1="167" x2="278" y2="167"/>';
+const ROLL=(x,y,r)=>`<circle class="pf" cx="${x}" cy="${y}" r="${r}"/>`;
+const CHAIR='<path class="pr" d="M72 58V166M72 122H130M126 122V166"/>';
+const STEP=x=>`<rect class="pf" x="${x}" y="134" width="60" height="33" rx="3"/>`;
+const WALL='<rect class="pf" x="208" y="-20" width="12" height="187"/>';
+const SUP=x=>`<path class="pr" d="M${x} 44V166M${x} 112H${x+40}M${x+40} 112V166"/>`;
+const LY=o=>({p:[120,158],t:180,arm:[4,0],k:0,op:{th:0,sh:0,f:-80},ot:{th:0,sh:0,f:-80},...o});
+const SI=o=>({p:[108,114],t:-95,arm:[80,0],k:0,op:{ankle:[156,160],f:0},ot:{ankle:[152,160],f:0},...o});
+const ST=o=>({p:[148,76],t:-90,arm:[95,0],k:0,op:{ankle:[150,160],f:0},ot:{ankle:[146,160],f:0},...o});
+const LIFT={ankle:[178,158],f:0},LIFT2={ankle:[182,158],f:0};
+const PC={ankle:[150,160],f:0},PC2={ankle:[146,160],f:0};
+const W1={ankle:[194,156],f:-48},W2={ankle:[118,160],f:0};
+const S1={ankle:[182,128],f:0},S2={ankle:[120,160],f:0};
+const H1={ankle:[210,128],f:-65},H2={ankle:[130,160],f:0};
+const F1={ankle:[92,156],f:30},F2={ankle:[176,160],f:0};
+/* vaihe: [teksti, asento, sekunnit tai 'h' = pitoaika, hiljainen] */
+const EX=[
+{id:'jannitys',name:'Reiden jännitys',pos:'Selinmakuulla',start:'Makaa selällään, jalat suorina.',how:'Vedä nilkat koukkuun, paina polvitaive alustaan ja jännitä reisi ja pakara. Rentouta.',vb:VL,props:MAT,
+ A:LY({op:{th:0,sh:0,f:-70},ot:{th:0,sh:0,f:-70}}),B:LY({k:1,op:{th:1,sh:1,f:-108},ot:{th:0,sh:0,f:-108}}),ph:[['Jännitä','B',5],['Rentouta','A',4]]},
+{id:'liuku',name:'Liukukoukistus',pos:'Selinmakuulla',start:'Makaa selällään, jalat suorina.',how:'Koukista leikatun jalan polvi ja lonkka niin, että kantapää liukuu alustaa pitkin. Suorista takaisin.',vb:VL,props:MAT,
+ A:LY({op:{ankle:[208,158],f:-80}}),B:LY({op:{ankle:[168,158],f:-12}}),ph:[['Koukista','B',3],['Suorista','A',3],['Tauko','A',1,1]]},
+{id:'rullanilkka',name:'Polven ojennus, rulla nilkan alla',pos:'Selinmakuulla',start:'Laita rulla tai pyyhekäärö leikatun jalan nilkan alle.',how:'Anna polven ensin painua rennosti. Jännitä sitten reisi ja paina polvi suoraksi.',vb:VL,props:MAT+ROLL(207,159,6),
+ A:LY({op:{th:-14,sh:4,f:-70}}),B:LY({k:1,op:{th:-7,sh:-2,f:-100}}),ph:[['Paina polvi suoraksi','B',5],['Rentouta','A',4]]},
+{id:'rullapolvi',name:'Polven loppuojennus, rulla polven alla',pos:'Selinmakuulla',start:'Laita rulla leikatun jalan polvitaipeen alle.',how:'Vedä nilkka koukkuun ja suorista polvi. Paina polvitaive rullaa vasten ja jännitä reisi.',vb:VL,props:MAT+ROLL(163,158,8),
+ A:LY({op:{th:-12,sh:12,f:-60}}),B:LY({k:1,op:{th:-12,sh:-14,f:-100}}),ph:[['Suorista polvi','B',2],['Pidä','B',3],['Laske','A',2],['Tauko','A',1,1]]},
+{id:'lantio',name:'Lantion nosto',pos:'Selinmakuulla',start:'Makaa selällään, polvet koukussa ja jalkapohjat alustalla.',how:'Paina kantapäät alustaan ja nosta lantio ylös. Älä notkista selkää.',vb:VL,props:MAT,
+ A:LY({op:LIFT,ot:LIFT2}),B:LY({p:[122,134],t:158,arm:[2,0],k:1,op:LIFT,ot:LIFT2}),ph:[['Nosta lantio','B',3],['Pidä','B',2],['Laske','A',3],['Tauko','A',1,1]]},
+{id:'liukuistuen',name:'Polven koukistus istuen',pos:'Istuen',start:'Istu tukevasti tuolilla, jalkapohjat lattialla.',how:'Liu’uta leikatun jalan jalkaterää lattiaa pitkin taakse ja takaisin eteen. Lopuksi koukista niin paljon kuin pystyt ja pidä.',vb:VS,props:FL+CHAIR,
+ A:SI({op:{ankle:[162,160],f:0}}),B:SI({op:{ankle:[128,160],f:6}}),C:SI({op:{ankle:[120,160],f:10}}),ph:[['Liu’uta taakse','B',3],['Liu’uta eteen','A',3],['Tauko','A',1,1]],fin:['Koukista ja pidä','C']},
+{id:'ojennusistuen',name:'Polven ojennus istuen',pos:'Istuen',start:'Istu tuolilla selkä tuettuna.',how:'Vedä nilkka koukkuun, jännitä reisi ja ojenna polvi suoraksi. Laske hitaasti.',vb:VS,props:FL+CHAIR,
+ A:SI({op:{th:3,sh:88,f:0}}),B:SI({k:1,op:{th:-3,sh:-3,f:-95}}),ph:[['Ojenna polvi','B',3],['Pidä','B',3],['Laske','A',3],['Tauko','A',1,1]]},
+{id:'tuoli',name:'Ylösnousu tuolista',pos:'Istuen',start:'Istu tuolin etureunalla, jalat lantion levyisinä.',how:'Nojaa eteen ja nouse seisomaan. Istu alas hitaasti. Alussa voit ottaa tukea reisistä tai käsinojista.',vb:VS,props:FL+CHAIR,
+ A:SI({op:PC,ot:PC2}),L:SI({p:[112,112],t:-55,arm:[50,10],op:PC,ot:PC2}),B:SI({p:[146,76],t:-88,arm:[95,0],op:PC,ot:PC2}),ph:[['Nojaa eteen','L',2],['Nouse seisomaan','B',3],['Istu hitaasti','A',4],['Tauko','A',2,1]]},
+{id:'pohje',name:'Pohkeen venytys',pos:'Seisten',start:'Seiso seinän edessä ja ota käsillä tukea seinästä.',how:'Nosta leikatun jalan päkiä seinää vasten, polvi suorana. Työnnä lantiota eteen, kunnes pohje venyy.',vb:VS,props:FL+WALL,stretch:1,
+ A:ST({p:[150,80],arm:[-8,-8],op:W1,ot:W2}),B:ST({p:[160,80],t:-84,arm:[-10,30],op:W1,ot:W2}),ph:[['Venytä ja pidä','B','h'],['Rentouta','A',5]]},
+{id:'porraskoukistus',name:'Polven koukistus portaalla',pos:'Seisten',start:'Seiso portaan edessä ja ota tukea kaiteesta. Nosta leikattu jalka portaalle.',how:'Vie polvi koukkuun ja siirrä painoa eteen. Palaa takaisin. Lopuksi koukista niin paljon kuin pystyt ja pidä.',vb:VS,props:FL+STEP(165),
+ A:ST({p:[138,78],op:S1,ot:S2}),B:ST({p:[160,86],t:-86,op:S1,ot:S2}),C:ST({p:[164,90],t:-84,op:S1,ot:S2}),ph:[['Siirrä painoa eteen','B',3],['Palaa','A',3],['Tauko','A',1,1]],fin:['Koukista ja pidä','C']},
+{id:'takareisi',name:'Takareiden venytys',pos:'Seisten',start:'Seiso portaan edessä ja ota tukea. Nosta leikatun jalan kantapää portaalle.',how:'Suorista polvi ja nojaa vartaloa selkä suorana eteen, kunnes reiden takaosa venyy.',vb:VS,props:FL+STEP(178),stretch:1,
+ A:ST({p:[136,80],op:H1,ot:H2}),B:ST({p:[132,82],t:-45,arm:[60,20],op:H1,ot:H2}),ph:[['Venytä ja pidä','B','h'],['Rentouta','A',5]]},
+{id:'lonkka',name:'Lonkan etuosan venytys',pos:'Seisten',start:'Seiso ja ota tukea tuolin selkänojasta. Vie leikattu jalka taakse suoraksi.',how:'Pidä takajalka suorana ja työnnä lantiota eteen, kunnes lonkan etuosa venyy.',vb:VS,props:FL+SUP(192),stretch:1,
+ A:ST({p:[136,82],t:-92,arm:[-5,15],op:F1,ot:F2}),B:ST({p:[148,88],t:-90,arm:[10,20],op:F1,ot:F2}),ph:[['Venytä ja pidä','B','h'],['Rentouta','A',5]]},
+{id:'varpaat',name:'Varpaille nousu',pos:'Seisten',start:'Seiso tuolin selkänojan takana ja ota siitä kevyesti tukea.',how:'Nouse varpaille ja laske kantapäät hitaasti alas.',vb:VS,props:FL+SUP(192),
+ A:ST({arm:[40,-10]}),B:ST({p:[148,67],arm:[46,-10],op:{ankle:[150,151],f:38},ot:{ankle:[146,151],f:38}}),ph:[['Nouse varpaille','B',2],['Laske hitaasti','A',3],['Tauko','A',1,1]]},
+{id:'kyykky',name:'Osakyykky',pos:'Seisten',start:'Seiso jalat hartioiden levyisinä. Ota tukea, jos tarvitset.',how:'Kyykisty kevyesti kuin istuisit, paino kantapäillä. Nouse hallitusti ylös.',vb:VS,props:FL,
+ A:ST({}),B:ST({p:[130,98],t:-66,arm:[5,0]}),ph:[['Kyykisty','B',3],['Nouse','A',3],['Tauko','A',1,1]]}
+];
+const active=()=>EX.filter(e=>!S.off[e.id]);
+const dose=e=>e.stretch?`${S.sreps} × ${S.hold} s venytys`:`${S.reps} toistoa${S.sets>1?' × '+S.sets+' sarjaa':''}${e.fin?', lopuksi '+S.hold+' s pito':''}`;
+function exSec(e){const reps=e.stretch?S.sreps:S.reps,sets=e.stretch?1:S.sets,per=e.ph.reduce((a,p)=>a+(p[2]=='h'?S.hold:p[2]),0);return 20+per*reps*sets+(sets-1)*10+(e.fin?S.hold:0)}
+function steps(e){const out=[{lab:'Valmistaudu',say:'Valmistaudu',pose:'A',d:5,prep:1}];const reps=e.stretch?S.sreps:S.reps,sets=e.stretch?1:S.sets;
+  for(let k=1;k<=sets;k++){if(k>1)out.push({lab:'Lepää hetki',say:'Lepää hetki. Sitten seuraava sarja.',pose:'A',d:10,k,sets});
+    for(let r=1;r<=reps;r++)e.ph.forEach((p,i)=>out.push({lab:p[0],say:p[3]?'':(i==0&&r==reps&&reps>1?'Viimeinen. ':'')+p[0],pose:p[1],d:p[2]=='h'?S.hold:p[2],r,reps,k,sets,q:p[3]}))}
+  if(e.fin)out.push({lab:e.fin[0],say:e.fin[0],pose:e.fin[1],d:S.hold,fin:1});return out}
+
+/* ---------- ääni ---------- */
+let voice=null;
+const pickV=()=>{try{const v=speechSynthesis.getVoices();voice=v.find(x=>/^fi/i.test(x.lang))||null}catch(e){}};
+try{speechSynthesis.onvoiceschanged=pickV;pickV()}catch(e){}
+const hasTTS='speechSynthesis' in window&&typeof SpeechSynthesisUtterance!='undefined';
+let ttsErr='';
+function speak(t,cb){if(!S.voice||!t||!hasTTS)return;
+  try{const go=()=>{try{if(!voice)pickV();const u=new SpeechSynthesisUtterance(t);u.lang='fi-FI';if(voice)u.voice=voice;u.rate=.9;u.volume=1;
+      u.onstart=()=>{ttsErr='';cb&&cb(true)};u.onerror=ev=>{if(ev.error!='interrupted'&&ev.error!='canceled'){ttsErr=ev.error||'virhe';cb&&cb(false)}};
+      speechSynthesis.resume();speechSynthesis.speak(u)}catch(e){cb&&cb(false)}};
+    if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,120)}else go()}catch(e){cb&&cb(false)}}
+const hush=()=>{try{if(hasTTS)speechSynthesis.cancel()}catch(e){}};
+let ac=null;
+function beep(f,d=.16,n=1){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state=='suspended')ac.resume();
+  for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*(d+.09);o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.03)}}catch(e){}}
+let wl=null;
+async function wake(on){try{if(on&&'wakeLock' in navigator)wl=await navigator.wakeLock.request('screen');else if(!on&&wl){await wl.release();wl=null}}catch(e){}}
+
+/* ---------- näkymät ---------- */
+let anim=null,timer=null;
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==id));window.scrollTo(0,0)}
+function stopLoops(){if(anim){cancelAnimationFrame(anim);anim=null}if(timer){clearInterval(timer);timer=null}}
+const todayEntries=()=>st.log.filter(x=>x.d==ymd());
+const full=x=>x.n>=Math.ceil(x.of/2);
+function home(){stopLoops();hush();wake(false);run=null;
+  const n=todayEntries().filter(full).length,g=S.perDay;
+  $('homeHead').textContent=n>=g?'Päivän jumpat on tehty. Hienoa!':n==0?`Tänään ${g} jumppa${g>1?'a':''}`:`Vielä ${g-n} jumppa${g-n>1?'a':''} tänään`;
+  $('homeDots').innerHTML=Array.from({length:Math.max(g,n)},(_,i)=>`<i class="${i<n?'f':''}"></i>`).join('');
+  $('startBtn').textContent=n>=g?'Jumppaa vielä kerran':'Aloita jumppa';
+  const a=active();$('homeMeta').textContent=`${a.length} liikettä · noin ${Math.round(a.reduce((s,e)=>s+exSec(e),0)/60)} minuuttia`;
+  show('home')}
+
+/* ---------- jumppa ---------- */
+let run=null;
+function startSession(list,single){stopLoops();beep(660,.01);run={list,single,i:0,done:0,active:true};wake(true);intro()}
+function intro(){stopLoops();const e=run.list[run.i];
+  $('inStep').textContent=run.single?e.pos:`Liike ${run.i+1}/${run.list.length} · ${e.pos}`;
+  $('inName').textContent=e.name;$('inPos').textContent=e.pos+' · '+dose(e);$('inStart').textContent=e.start;$('inHow').textContent=e.how;
+  setupFig($('inFig'),e);draw($('inFig'),e.A);show('intro');
+  speak((run.i==0?'':'Seuraavaksi. ')+e.name+'. '+e.start);
+  $('auto').textContent='';
+  if(S.auto&&!run.single){let left=20;$('auto').textContent=`Alkaa itsestään ${left} sekunnin päästä`;
+    timer=setInterval(()=>{left--;if(left<=0)begin();else $('auto').textContent=`Alkaa itsestään ${left} sekunnin päästä`},1000)}}
+function begin(){stopLoops();const e=run.list[run.i];run.steps=steps(e);run.j=-1;run.paused=false;run.cur=e.A;
+  setupFig($('runFig'),e);$('runStep').textContent=(run.single?'':`Liike ${run.i+1}/${run.list.length} · `)+e.name;$('pauseBtn').textContent='Tauko';
+  show('run');next(performance.now());anim=requestAnimationFrame(tick)}
+function next(now){const e=run.list[run.i];run.j++;
+  if(run.j>=run.steps.length){exDone(true);return}
+  const s=run.steps[run.j];run.from=run.cur;run.t0=now;run.last=-1;
+  $('runLab').textContent=s.lab;
+  $('runRep').textContent=s.prep?e.start:s.fin?'Lopuksi':s.r?`Toisto ${s.r}/${s.reps}${s.sets>1?' · sarja '+s.k+'/'+s.sets:''}`:'';
+  if(!s.q){if(s.prep)beep(520,.12,2);else if(s.pose=='A'&&!s.fin)beep(520);else beep(880)}
+  speak(s.say)}
+function tick(now){if(!run||!run.steps)return;anim=requestAnimationFrame(tick);if(run.paused)return;
+  const e=run.list[run.i],s=run.steps[run.j],el=(now-run.t0)/1000;
+  if(el>=s.d){next(now);return}
+  const tgt=e[s.pose],tr=Math.min(s.d,3);run.cur=mix(run.from,tgt,ease(Math.min(1,el/tr)));draw($('runFig'),run.cur);
+  const left=Math.ceil(s.d-el);if(left!=run.last){run.last=left;$('runSec').textContent=left;if(s.d>=10&&left<=3&&left>0)beep(740,.08)}
+  const tot=run.steps.reduce((a,x)=>a+x.d,0),past=run.steps.slice(0,run.j).reduce((a,x)=>a+x.d,0)+el;$('runBar').style.width=(100*past/tot).toFixed(1)+'%'}
+function exDone(ok){stopLoops();if(ok){run.done++;beep(990,.12,3);if(!run.single)speak('Hyvä. Liike tehty.')}
+  if(run.single){run.steps=null;openDetail(run.list[0]);run=null;wake(false);return}
+  run.i++;run.steps=null;if(run.i<run.list.length)intro();else finish()}
+function finish(){stopLoops();wake(false);const r=run;run=null;if(!r||r.single){home();return}
+  if(r.done==0){home();return}
+  const entry={ts:Date.now(),d:ymd(),n:r.done,of:r.list.length,pain:null,sw:null};st.log.push(entry);save();doneView(entry)}
+$('pauseBtn').onclick=()=>{if(!run)return;const now=performance.now();
+  if(run.paused){run.paused=false;run.t0+=now-run.pausedAt;$('pauseBtn').textContent='Tauko';wake(true);speak('Jatketaan')}
+  else{run.paused=true;run.pausedAt=now;$('pauseBtn').textContent='Jatka';hush();wake(false)}};
+$('runSkip').onclick=()=>{if(run){hush();exDone(false)}};
+$('runStop').onclick=()=>{if(run){hush();finish()}};
+$('inSkip').onclick=()=>{if(run){hush();exDone(false)}};
+$('inStop').onclick=()=>{if(run){hush();finish()}};
+$('goBtn').onclick=()=>{if(run)begin()};
+$('startBtn').onclick=()=>{const a=active();if(a.length)startSession(a,false)};
+
+/* ---------- kirjaus ---------- */
+let cur=null;
+const SW=['Ei','Vähän','Paljon'];
+function doneView(entry){cur=entry;
+  $('doneHead').textContent=entry.n>=entry.of?'Hienoa! Jumppa tehty.':'Hyvä, osa jumpasta tehty.';
+  $('doneSub').textContent=`Tänään tehty ${todayEntries().filter(full).length}/${S.perDay} jumppaa. ${entry.n}/${entry.of} liikettä tällä kertaa.`;
+  paintAnswers();show('done');speak(entry.n>=entry.of?'Hienoa. Jumppa on tehty. Kerro vielä kipu ja turvotus.':'')}
+function paintAnswers(){
+  $('painBtns').innerHTML=Array.from({length:11},(_,i)=>`<button data-p="${i}" class="${cur&&cur.pain===i?'sel':''}" aria-label="Kipu ${i}">${i}</button>`).join('');
+  $('swBtns').innerHTML=SW.map(w=>`<button data-s="${w}" class="${cur&&cur.sw===w?'sel':''}">${w}</button>`).join('');
+  $('advice').hidden=!(cur&&((cur.pain??0)>=7||cur.sw=='Paljon'))}
+$('painBtns').onclick=ev=>{const b=ev.target.closest('button');if(!b||!cur)return;cur.pain=+b.dataset.p;save();paintAnswers()};
+$('swBtns').onclick=ev=>{const b=ev.target.closest('button');if(!b||!cur)return;cur.sw=b.dataset.s;save();paintAnswers()};
+$('doneBtn').onclick=()=>{cur=null;home()};
+
+/* ---------- viikko ---------- */
+const WD=['su','ma','ti','ke','to','pe','la'];
+function week(){const rows=[];let tot=0;
+  for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()-i);const k=ymd(d),es=st.log.filter(x=>x.d==k);tot+=es.filter(full).length;
+    const pains=es.map(x=>x.pain).filter(x=>x!=null),sws=es.map(x=>x.sw).filter(Boolean);
+    const sw=sws.includes('Paljon')?'Paljon':sws.includes('Vähän')?'Vähän':sws.length?'Ei':'';
+    const info=[pains.length?'kipu '+Math.max(...pains):'',sw?'turvotus '+sw.toLowerCase():''].filter(Boolean).join(' · ');
+    rows.push(`<div class="day"><div class="d">${i==0?'Tänään':WD[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)+'.'}</div><div>${es.length?`<div class="pips">${es.map(x=>`<i class="${full(x)?'':'h'}"></i>`).join('')}</div>`:''}<div class="x">${es.length?(info||'ei kirjausta kivusta'):'ei jumppaa'}</div></div></div>`)}
+  $('weekList').innerHTML=rows.join('');$('weekSum').textContent=`7 päivässä ${tot} jumppaa. Tavoite on ${S.perDay*7}.`;show('week')}
+
+/* ---------- liikelista ---------- */
+function list(){$('exList').innerHTML=EX.map((e,i)=>`<button class="ex${S.off[e.id]?' off':''}" data-i="${i}"><svg class="fig" data-f="${i}"></svg><div><b>${e.name}</b><span>${e.pos} · ${S.off[e.id]?'ei käytössä':dose(e)}</span></div></button>`).join('');
+  document.querySelectorAll('#exList svg').forEach(s=>{const e=EX[+s.dataset.f];setupFig(s,e);draw(s,e.B)});show('list')}
+$('exList').onclick=ev=>{const b=ev.target.closest('button');if(b)openDetail(EX[+b.dataset.i])};
+let det=null;
+function openDetail(e){stopLoops();det=e;$('detName').textContent=e.name;$('detPos').textContent=e.pos;$('detStart').textContent=e.start;$('detHow').textContent=e.how;$('detDose').textContent='Määrä: '+dose(e);
+  const svg=$('detFig');setupFig(svg,e);const t0=performance.now();
+  const loop=now=>{const c=((now-t0)/1000)%5,t=c<2?ease(c/2):c<2.5?1:c<4.5?1-ease((c-2.5)/2):0;draw(svg,mix(e.A,e.B,t));anim=requestAnimationFrame(loop)};
+  anim=requestAnimationFrame(loop);show('detail')}
+$('detBack').onclick=()=>{stopLoops();list()};
+$('detGo').onclick=()=>{if(det)startSession([det],true)};
+
+/* ---------- asetukset ---------- */
+const OPTS=[['reps','Toistoja',5,10,1,''],['sets','Sarjoja',1,3,1,''],['hold','Venytyksen ja pidon kesto',10,30,5,' s'],['sreps','Venytyksiä per liike',1,5,1,''],['perDay','Jumppia päivässä',1,3,1,'']];
+function settings(){
+  $('setRows').innerHTML=OPTS.map(([k,l,mn,mx,sp,u])=>`<div class="set"><div>${l}</div><div class="stp"><button data-k="${k}" data-v="${-sp}" aria-label="${l} vähemmän">−</button><output>${S[k]}${u}</output><button data-k="${k}" data-v="${sp}" aria-label="${l} enemmän">+</button></div></div>`).join('');
+  $('setEx').innerHTML=EX.map(e=>`<label class="chk"><input type="checkbox" data-id="${e.id}" ${S.off[e.id]?'':'checked'}> ${e.name}</label>`).join('');
+  $('optVoice').checked=S.voice;$('optAuto').checked=S.auto;show('settings')}
+$('setRows').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const o=OPTS.find(x=>x[0]==b.dataset.k);S[o[0]]=Math.min(o[3],Math.max(o[2],S[o[0]]+ +b.dataset.v));save();settings()};
+$('setEx').onchange=ev=>{const c=ev.target;if(!c.dataset.id)return;if(c.checked)delete S.off[c.dataset.id];else S.off[c.dataset.id]=1;save()};
+$('optVoice').onchange=ev=>{S.voice=ev.target.checked;save()};
+$('optAuto').onchange=ev=>{S.auto=ev.target.checked;save()};
+$('testVoice').onclick=()=>{beep(880);const m=$('voiceMsg');
+  if(!hasTTS){m.textContent='Tämä näkymä ei tue puhetta. Avaa sovellus Chrome-selaimessa.';return}
+  m.textContent='Kuunnellaan…';const was=S.voice;S.voice=true;let heard=false;
+  speak('Jännitä. Pidä. Rentouta.',ok=>{heard=ok;m.textContent=ok?(voice?'Puhe toimii.':'Puhe toimii, mutta suomen ääntä ei löytynyt. Lataa suomi puhelimen tekstistä puheeksi -asetuksista.'):'Puhe ei käynnistynyt ('+ttsErr+'). Lataa suomi puhelimen tekstistä puheeksi -asetuksista ja tarkista median äänenvoimakkuus.'});
+  S.voice=was;setTimeout(()=>{if(!heard&&m.textContent=='Kuunnellaan…')m.textContent='Puhe ei käynnistynyt. Avaa sovellus Chromessa ja tarkista, että suomen kieli on ladattu puhelimen tekstistä puheeksi -asetuksista.'},3000)};
+if(!hasTTS)$('ttsNote').hidden=false;
+
+$('toWeek').onclick=week;$('toList').onclick=list;$('toHelp').onclick=()=>show('help');$('toSet').onclick=settings;
+document.querySelectorAll('[data-home]').forEach(b=>b.onclick=home);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&run&&run.steps&&!run.paused)wake(true)});
+home();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
