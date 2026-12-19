@@ -104,6 +104,15 @@ svg.fig{display:block;width:100%;height:min(38vh,280px)}
   <div class="row" style="margin-top:14px"><button id="runSkip">Seuraava liike</button><button id="runStop">Lopeta jumppa</button></div>
 </section>
 
+<section class="scr" id="cont">
+  <h1 id="contHead">Hyvin menee! Osa 1 tehty.</h1>
+  <p>Jatketaanko heti loppuosaan, kun kerran on vauhdissa? Silloin koko jumppa on tehty yhdellä kertaa.</p>
+  <button class="big" id="contGo" style="margin-top:22px">Jatka nyt</button>
+  <p class="mut small" id="contMeta" style="text-align:center;margin:8px 0 0"></p>
+  <button id="contLater" style="display:block;width:100%;margin-top:18px;min-height:68px;font-weight:700;font-size:22px">Myöhemmin</button>
+  <p class="mut small" style="text-align:center;margin-top:8px">Loppuosan voi tehdä myöhemmin etusivulta.</p>
+</section>
+
 <style>
 .pain{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .pain button,.sw button{font-size:24px;font-weight:700;padding:4px;min-height:60px}
@@ -389,8 +398,24 @@ function exDone(ok){stopLoops();if(ok){run.done++;beep(990,.12,3);if(!run.single
   if(run.single){run.steps=null;openDetail(run.list[0]);run=null;wake(false);return}
   run.i++;run.steps=null;if(run.i<run.list.length)intro();else finish()}
 function finish(){stopLoops();wake(false);const r=run;run=null;if(!r||r.single){home();return}
+  const mk=()=>({ts:Date.now(),d:ymd(),n:r.done,of:r.list.length,part:r.part||0,pain:null,sw:null});
+  if(r.carry){const c=r.carry;
+    if(full(mk())){const e={...mk(),n:c.n+r.done,of:c.of+r.list.length,part:0};st.log.push(e);save();doneView(e);return}
+    st.log.push(c);if(r.done==0){save();doneView(c);return}
+    const e=mk();st.log.push(e);save();doneView(e);return}
   if(r.done==0){home();return}
-  const entry={ts:Date.now(),d:ymd(),n:r.done,of:r.list.length,part:r.part||0,pain:null,sw:null};st.log.push(entry);save();doneView(entry)}
+  const entry=mk();st.log.push(entry);save();
+  const other=entry.part==1?2:entry.part==2?1:0;
+  if(other&&full(entry)&&dayStats(todayEntries()).pend===other){contView(entry,other);return}
+  doneView(entry)}
+let contEntry=null,contOther=0;
+function contView(entry,other){contEntry=entry;contOther=other;const l=parts()[other-1];
+  $('contHead').textContent=`Hyvin menee! Osa ${entry.part} tehty.`;
+  $('contMeta').textContent=`Osa ${other}/2: ${posText(l)} · noin ${mins(l)} minuuttia`;
+  show('cont');beep(990,.12,3);speak('Hyvin menee. Puolet on tehty. Jatketaanko heti loppuosaan?')}
+$('contGo').onclick=()=>{if(!contEntry)return;const e=contEntry,l=parts()[contOther-1];contEntry=null;
+  st.log=st.log.filter(x=>x!==e);save();startSession(l,false,contOther);run.carry=e};
+$('contLater').onclick=()=>{if(!contEntry)return;const e=contEntry;contEntry=null;doneView(e)};
 $('pauseBtn').onclick=()=>{if(!run)return;const now=performance.now();
   if(run.paused){run.paused=false;run.t0+=now-run.pausedAt;$('pauseBtn').textContent='Tauko';wake(true);speak('Jatketaan')}
   else{run.paused=true;run.pausedAt=now;$('pauseBtn').textContent='Jatka';hush();wake(false)}};
