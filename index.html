@@ -43,7 +43,8 @@ svg.fig{display:block;width:100%;height:min(38vh,280px)}
 .hero{background:var(--pri);color:var(--on);margin:0 -16px 20px;padding:22px 20px 26px}
 .hero .brand{font-size:18px;opacity:.85;margin-bottom:10px}
 .hero h1{margin:0}
-.dots{display:flex;gap:10px;margin-top:14px}.dots i{width:22px;height:22px;border-radius:50%;border:3px solid var(--on);display:block}.dots i.f{background:var(--on)}
+.dots{display:flex;gap:10px;margin-top:14px}.dots i{width:22px;height:22px;border-radius:50%;border:3px solid var(--on);display:block}.dots i.f{background:var(--on)}.dots i.p{background:linear-gradient(90deg,var(--on) 50%,transparent 50%)}
+#halfBtn{display:block;width:100%;margin-top:14px;font-weight:700;font-size:22px;min-height:68px;border-color:var(--pri);color:var(--pri)}
 #homeMeta{text-align:center;margin:10px 0 0}
 .nav3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:22px}
 .nav3 button{min-height:76px;font-weight:700;font-size:19px;padding:8px}
@@ -57,6 +58,8 @@ svg.fig{display:block;width:100%;height:min(38vh,280px)}
   </div>
   <button class="big" id="startBtn">Aloita jumppa</button>
   <p class="mut small" id="homeMeta"></p>
+  <button id="halfBtn">Tee puolet nyt</button>
+  <p class="mut small" id="halfMeta" style="text-align:center;margin:8px 0 0"></p>
   <div class="card small" id="ttsNote" hidden style="border:3px solid var(--warn);background:none">Puheopastus ei toimi tässä näkymässä. Avaa sovellus Chrome-selaimessa, niin jumppa kerrotaan ääneen.</div>
   <div class="card small">Turvotukseen: kylmä 10–15 minuuttia ja jalka koholla, useita kertoja päivässä. Vältä pitkää istumista.</div>
   <div class="nav3">
@@ -126,14 +129,14 @@ svg.fig{display:block;width:100%;height:min(38vh,280px)}
 <style>
 .day{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:10px;padding:12px 0;border-bottom:2px solid var(--line);align-items:center}
 .day .d{font-weight:700}.day .x{font-size:17px;color:var(--mut)}
-.pips{display:flex;gap:6px;margin-bottom:2px}.pips i{width:18px;height:18px;border-radius:50%;background:var(--pri);display:block}.pips i.h{background:none;border:3px solid var(--pri)}
+.pips{display:flex;gap:6px;margin-bottom:2px}.pips i{width:18px;height:18px;border-radius:50%;background:var(--pri);display:block}.pips i.h{background:none;border:3px solid var(--pri)}.pips i.p{background:linear-gradient(90deg,var(--pri) 50%,transparent 50%);border:3px solid var(--pri)}
 </style>
 <section class="scr" id="week">
   <button class="back" data-home>← Takaisin</button>
   <h1>Viikko</h1>
   <p id="weekSum"></p>
   <div id="weekList"></div>
-  <p class="mut small" style="margin-top:14px">Täysi pallo on tehty jumppa, rengas kesken jäänyt.</p>
+  <p class="mut small" style="margin-top:14px">Täysi pallo on koko jumppa ja puolikas pallo puolet jumpasta. Kaksi eri puolikasta lasketaan yhdeksi jumpaksi. Rengas on kesken jäänyt jumppa.</p>
 </section>
 
 <style>
@@ -206,6 +209,7 @@ label.chk input{width:28px;height:28px;accent-color:var(--pri)}
   <button class="back" data-home>← Takaisin</button>
   <h1>Asetukset</h1>
   <p class="small mut">Säädä määriä fysioterapeutin ohjeiden mukaan. Coxan potilasopas neuvoo jumppaamaan 2–3 kertaa päivässä, 5–10 toistoa ja 1–3 sarjaa, ja lisäämään määriä vähitellen turvotuksen ja voinnin mukaan.</p>
+  <p class="small mut">Suositus on koko jumppa kaksi kertaa päivässä. Jos ei jaksa koko jumppaa kerralla, sen voi tehdä kahdessa osassa: osa 1 tehdään makuulla ja istuen, osa 2 seisten. Kaksi eri osaa lasketaan yhdeksi jumpaksi.</p>
   <div id="setRows"></div>
   <label class="chk"><input type="checkbox" id="optVoice"> Puheopastus</label>
   <label class="chk"><input type="checkbox" id="optAuto"> Seuraava liike alkaa itsestään 20 sekunnin päästä</label>
@@ -336,19 +340,29 @@ function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggl
 function stopLoops(){if(anim){cancelAnimationFrame(anim);anim=null}if(timer){clearInterval(timer);timer=null}}
 const todayEntries=()=>st.log.filter(x=>x.d==ymd());
 const full=x=>x.n>=Math.ceil(x.of/2);
+function parts(){const a=active();let p1=a.filter(e=>e.pos!='Seisten'),p2=a.filter(e=>e.pos=='Seisten');if(!p1.length||!p2.length){const h=Math.ceil(a.length/2);p1=a.slice(0,h);p2=a.slice(h)}return [p1,p2]}
+const posText=l=>[...new Set(l.map(e=>e.pos.toLowerCase()))].join(' ja ');
+const mins=l=>Math.max(1,Math.round(l.reduce((s,e)=>s+exSec(e),0)/60));
+function dayStats(es){const ok=es.filter(full),f=ok.filter(x=>!x.part).length,p1=ok.filter(x=>x.part==1).length,p2=ok.filter(x=>x.part==2).length;return {n:f+Math.min(p1,p2),pend:p1>p2?2:p2>p1?1:0}}
+let homeMain=null,homeAlt=null;
 function home(){stopLoops();hush();wake(false);run=null;
-  const n=todayEntries().filter(full).length,g=S.perDay;
+  const ds=dayStats(todayEntries()),n=ds.n,g=S.perDay,a=active(),[p1,p2]=parts();
   $('homeHead').textContent=n>=g?'Päivän jumpat on tehty. Hienoa!':n==0?`Tänään ${g} jumppa${g>1?'a':''}`:`Vielä ${g-n} jumppa${g-n>1?'a':''} tänään`;
-  $('homeDots').innerHTML=Array.from({length:Math.max(g,n)},(_,i)=>`<i class="${i<n?'f':''}"></i>`).join('');
-  $('startBtn').textContent=n>=g?'Jumppaa vielä kerran':'Aloita jumppa';
-  const a=active();$('homeMeta').textContent=`${a.length} liikettä · noin ${Math.round(a.reduce((s,e)=>s+exSec(e),0)/60)} minuuttia`;
+  $('homeDots').innerHTML=Array.from({length:Math.max(g,n+(ds.pend?1:0))},(_,i)=>`<i class="${i<n?'f':i==n&&ds.pend?'p':''}"></i>`).join('');
+  const fullTxt=`Koko jumppa: ${a.length} liikettä · noin ${mins(a)} minuuttia`;
+  if(ds.pend&&p1.length&&p2.length){const l=ds.pend==1?p1:p2;
+    $('startBtn').textContent='Tee loppuosa';$('homeMeta').textContent=`Osa ${ds.pend}/2: ${posText(l)} · noin ${mins(l)} minuuttia`;homeMain=()=>startSession(l,false,ds.pend);
+    $('halfBtn').textContent='Aloita koko jumppa';$('halfMeta').textContent=fullTxt;homeAlt=()=>startSession(a,false,0)}
+  else{$('startBtn').textContent=n>=g?'Jumppaa vielä kerran':'Aloita jumppa';$('homeMeta').textContent=fullTxt;homeMain=()=>startSession(a,false,0);
+    $('halfBtn').textContent='Tee puolet nyt';$('halfMeta').textContent=`Osa 1/2: ${posText(p1)} · noin ${mins(p1)} minuuttia. Loppuosan voi tehdä myöhemmin.`;homeAlt=()=>startSession(p1,false,1)}
+  $('halfBtn').hidden=$('halfMeta').hidden=!(p1.length&&p2.length);
   show('home')}
 
 /* ---------- jumppa ---------- */
 let run=null;
-function startSession(list,single){stopLoops();beep(660,.01);run={list,single,i:0,done:0,active:true};wake(true);intro()}
+function startSession(list,single,part=0){stopLoops();beep(660,.01);run={list,single,part,i:0,done:0,active:true};wake(true);intro()}
 function intro(){stopLoops();const e=run.list[run.i];
-  $('inStep').textContent=run.single?e.pos:`Liike ${run.i+1}/${run.list.length} · ${e.pos}`;
+  $('inStep').textContent=run.single?e.pos:`${run.part?'Osa '+run.part+'/2 · ':''}Liike ${run.i+1}/${run.list.length} · ${e.pos}`;
   $('inName').textContent=e.name;$('inPos').textContent=e.pos+' · '+dose(e);$('inStart').textContent=e.start;$('inHow').textContent=e.how;
   setupFig($('inFig'),e);draw($('inFig'),e.A);show('intro');
   speak((run.i==0?'':'Seuraavaksi. ')+e.name+'. '+e.start);
@@ -376,7 +390,7 @@ function exDone(ok){stopLoops();if(ok){run.done++;beep(990,.12,3);if(!run.single
   run.i++;run.steps=null;if(run.i<run.list.length)intro();else finish()}
 function finish(){stopLoops();wake(false);const r=run;run=null;if(!r||r.single){home();return}
   if(r.done==0){home();return}
-  const entry={ts:Date.now(),d:ymd(),n:r.done,of:r.list.length,pain:null,sw:null};st.log.push(entry);save();doneView(entry)}
+  const entry={ts:Date.now(),d:ymd(),n:r.done,of:r.list.length,part:r.part||0,pain:null,sw:null};st.log.push(entry);save();doneView(entry)}
 $('pauseBtn').onclick=()=>{if(!run)return;const now=performance.now();
   if(run.paused){run.paused=false;run.t0+=now-run.pausedAt;$('pauseBtn').textContent='Tauko';wake(true);speak('Jatketaan')}
   else{run.paused=true;run.pausedAt=now;$('pauseBtn').textContent='Jatka';hush();wake(false)}};
@@ -385,15 +399,20 @@ $('runStop').onclick=()=>{if(run){hush();finish()}};
 $('inSkip').onclick=()=>{if(run){hush();exDone(false)}};
 $('inStop').onclick=()=>{if(run){hush();finish()}};
 $('goBtn').onclick=()=>{if(run)begin()};
-$('startBtn').onclick=()=>{const a=active();if(a.length)startSession(a,false)};
+$('startBtn').onclick=()=>{if(active().length&&homeMain)homeMain()};
+$('halfBtn').onclick=()=>{if(active().length&&homeAlt)homeAlt()};
 
 /* ---------- kirjaus ---------- */
 let cur=null;
 const SW=['Ei','Vähän','Paljon'];
 function doneView(entry){cur=entry;
-  $('doneHead').textContent=entry.n>=entry.of?'Hienoa! Jumppa tehty.':'Hyvä, osa jumpasta tehty.';
-  $('doneSub').textContent=`Tänään tehty ${todayEntries().filter(full).length}/${S.perDay} jumppaa. ${entry.n}/${entry.of} liikettä tällä kertaa.`;
-  paintAnswers();show('done');speak(entry.n>=entry.of?'Hienoa. Jumppa on tehty. Kerro vielä kipu ja turvotus.':'')}
+  const ds=dayStats(todayEntries());let head,say;
+  if(!entry.part){head=entry.n>=entry.of?'Hienoa! Jumppa tehty.':'Hyvä, osa jumpasta tehty.';say=entry.n>=entry.of?'Hienoa. Jumppa on tehty.':''}
+  else if(full(entry)&&!ds.pend){head='Hienoa! Koko jumppa tehty kahdessa osassa.';say='Hienoa. Koko jumppa on nyt tehty.'}
+  else{head=`Hyvä! Osa ${entry.part}/2 tehty.`;say='Hyvä. Puolet jumpasta on tehty. Loppuosan voi tehdä myöhemmin.'}
+  $('doneHead').textContent=head;
+  $('doneSub').textContent=`Tänään tehty ${ds.n}/${S.perDay} jumppaa${ds.pend?' ja puolikas':''}. ${entry.n}/${entry.of} liikettä tällä kertaa.${ds.pend?' Loppuosa odottaa etusivulla.':''}`;
+  paintAnswers();show('done');speak(say?say+' Kerro vielä kipu ja turvotus.':'')}
 function paintAnswers(){
   $('painBtns').innerHTML=Array.from({length:11},(_,i)=>`<button data-p="${i}" class="${cur&&cur.pain===i?'sel':''}" aria-label="Kipu ${i}">${i}</button>`).join('');
   $('swBtns').innerHTML=SW.map(w=>`<button data-s="${w}" class="${cur&&cur.sw===w?'sel':''}">${w}</button>`).join('');
@@ -405,11 +424,11 @@ $('doneBtn').onclick=()=>{cur=null;home()};
 /* ---------- viikko ---------- */
 const WD=['su','ma','ti','ke','to','pe','la'];
 function week(){const rows=[];let tot=0;
-  for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()-i);const k=ymd(d),es=st.log.filter(x=>x.d==k);tot+=es.filter(full).length;
+  for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()-i);const k=ymd(d),es=st.log.filter(x=>x.d==k);tot+=dayStats(es).n;
     const pains=es.map(x=>x.pain).filter(x=>x!=null),sws=es.map(x=>x.sw).filter(Boolean);
     const sw=sws.includes('Paljon')?'Paljon':sws.includes('Vähän')?'Vähän':sws.length?'Ei':'';
     const info=[pains.length?'kipu '+Math.max(...pains):'',sw?'turvotus '+sw.toLowerCase():''].filter(Boolean).join(' · ');
-    rows.push(`<div class="day"><div class="d">${i==0?'Tänään':WD[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)+'.'}</div><div>${es.length?`<div class="pips">${es.map(x=>`<i class="${full(x)?'':'h'}"></i>`).join('')}</div>`:''}<div class="x">${es.length?(info||'ei kirjausta kivusta'):'ei jumppaa'}</div></div></div>`)}
+    rows.push(`<div class="day"><div class="d">${i==0?'Tänään':WD[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)+'.'}</div><div>${es.length?`<div class="pips">${es.map(x=>`<i class="${!full(x)?'h':x.part?'p':''}"></i>`).join('')}</div>`:''}<div class="x">${es.length?(info||'ei kirjausta kivusta'):'ei jumppaa'}</div></div></div>`)}
   $('weekList').innerHTML=rows.join('');$('weekSum').textContent=`7 päivässä ${tot} jumppaa. Tavoite on ${S.perDay*7}.`;show('week')}
 
 /* ---------- liikelista ---------- */
